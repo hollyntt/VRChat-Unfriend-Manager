@@ -115,12 +115,17 @@ namespace VRCUFM
                 Raylib.SetTraceLogCallback(&RaylibLogCallback);
             }
             Raylib.SetTraceLogLevel(TraceLogLevel.None);
-            Console.SetOut(TextWriter.Null);
-            Console.SetError(TextWriter.Null);
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                 FreeConsole();
 #endif
 
+            // Route Console output into the in-app log buffer so the Console tab
+            // shows real app activity (and keeps release builds quiet on the real console).
+            Console.SetOut(new VRCUFM.Core.AppLog.SinkWriter());
+            Console.SetError(new VRCUFM.Core.AppLog.SinkWriter());
+
+            // Route Console output into the in-app log buffer so the Console tab
+            // can display it (also keeps release builds quiet on the real console).
             Paths.EnsureExists();
             LoadConfig();
             FriendsManager.EnsureLoaded();

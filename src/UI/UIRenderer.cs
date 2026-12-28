@@ -33,14 +33,12 @@ public static class UIRenderer
         var dl = ImGui.GetWindowDrawList();
         var sp = ImGui.GetWindowPos();
 
-        // Logo block: rounded accent tile + "V" + wordmark
-        dl.AddRectFilled(new Vector2(sp.X + 14, sp.Y + 16), new Vector2(sp.X + 50, sp.Y + 52), ImGui.GetColorU32(UITheme.Accent));
-        dl.AddText(new Vector2(sp.X + 24, sp.Y + 26), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), "V");
-        ImGui.SetCursorScreenPos(new Vector2(sp.X + 60, sp.Y + 18));
+        // Wordmark (no icon tile)
+        ImGui.SetCursorScreenPos(new Vector2(sp.X + 14, sp.Y + 18));
         ImGui.TextColored(UITheme.Text, "VRCUFM");
-        ImGui.SetCursorScreenPos(new Vector2(sp.X + 60, sp.Y + 38));
+        ImGui.SetCursorScreenPos(new Vector2(sp.X + 14, sp.Y + 38));
         ImGui.TextColored(UITheme.SubText, "v" + Program.AppVersion);
-        ImGui.Dummy(new Vector2(0, 40));
+        ImGui.Dummy(new Vector2(0, 28));
 
         for (int i = 0; i < UIShared.NavLabels.Length; i++)
         {
@@ -131,7 +129,8 @@ public static class UIRenderer
             case 0: FriendsTab.Draw(cw, ch); break;
             case 1: GroupsTab.Draw(cw, ch); break;
             case 2: FriendRequestsTab.Draw(cw, ch); break;
-            case 3: SettingsTab.Draw(); break;
+            case 3: ConsoleTab.Draw(cw, ch); break;
+            case 4: SettingsTab.Draw(); break;
         }
 
         ImGui.PopItemWidth();
