@@ -102,13 +102,8 @@ public static class UIRenderer
 
         ImGui.Dummy(new Vector2(0, 20));
         ImGui.SetCursorPosX(24);
+        // Page title only — status/log text now lives in the Console tab.
         ImGui.TextColored(UITheme.Text, UIShared.NavLabels[Math.Clamp(UIAnim.Page, 0, UIShared.NavLabels.Length - 1)]);
-        if (!string.IsNullOrEmpty(Program.status))
-        {
-            ImGui.SameLine();
-            ImGui.Spacing();
-            ImGui.TextColored(UITheme.SubText, Program.status);
-        }
         ImGui.Dummy(new Vector2(0, 8));
         ImGui.Separator();
         ImGui.Dummy(new Vector2(0, 12));
