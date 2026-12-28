@@ -35,11 +35,7 @@ public static class AutoGroupPanel
 
     public static void Draw()
     {
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Text("Auto-group friends");
-        ImGui.Separator();
-        ImGui.TextDisabled("Automatically organize favorites: put people in groups, remove them, or clear groups.");
+        UIWidgets.SectionHeader("Auto-group friends", "Automatically organize favorites");
 
         bool enabled = Program.config.AutoGroupEnabled;
         if (ImGui.Checkbox("Enable auto-grouping", ref enabled))

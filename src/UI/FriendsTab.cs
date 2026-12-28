@@ -27,25 +27,33 @@ public static void Draw(int sw, int sh)
         if (Program.config.ShowStatsPanel && Program.friends.Count > 0)
         {
             var stats = FriendsManager.CalculateStats(Program.friends, Program.favorites, Program.favByGroup);
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, new Vector4(0.08f, 0.08f, 0.14f, 1f));
-                        ImGui.BeginChild("##stats", new Vector2(-1, 70), ImGuiChildFlags.Borders);
+            float pad = UIWidgets.CardBegin("##stats_card", 12f, 0f);
+            ImGui.SetCursorPosX(pad);
+            ImGui.TextColored(UITheme.Accent, "Friend Stats");
+            ImGui.SameLine();
+            ImGui.TextDisabled($"  Total: {stats.TotalFriends}   |   Favorites: {stats.FavoritesCount}");
 
-                ImGui.TextColored(new Vector4(0.75f, 0.55f, 1f, 1f), "Friend Stats");
-                ImGui.SameLine();
-                ImGui.TextDisabled($"  Total: {stats.TotalFriends}  |  Online: {stats.OnlineFriends}  |  Inactive: {stats.InactiveFriends}  |  Ghosts: {stats.GhostFriends}  |  Favorites: {stats.FavoritesCount}");
-                ImGui.TextDisabled($"Avg time together: {Program.FormatTimeSpent((long)stats.AverageTimeTogetherMs)}  |  Total: {Program.FormatTimeSpent(stats.TotalTimeTogetherMs)}");
+            void StatCell(string label, string value, Vector4? color)
+            {
+                ImGui.SetCursorPosX(pad);
+                ImGui.TextDisabled(label);
+                ImGui.SameLine(0, 8);
+                ImGui.TextColored(color ?? UITheme.Text, value);
+            }
 
-            ImGui.EndChild();
-            ImGui.PopStyleColor();
-            ImGui.Spacing();
+            StatCell("Online", stats.OnlineFriends.ToString(), UITheme.Success);
+            StatCell("Inactive", stats.InactiveFriends.ToString(), UITheme.Warning);
+            StatCell("Ghosts", stats.GhostFriends.ToString(), new Vector4(0.65f, 0.63f, 0.75f, 1f));
+            StatCell("Avg together", Program.FormatTimeSpent((long)stats.AverageTimeTogetherMs), null);
+            StatCell("Total together", Program.FormatTimeSpent(stats.TotalTimeTogetherMs), null);
+            UIWidgets.CardEnd(pad);
         }
 
         if (ImGui.Checkbox("Hide Favorites", ref Program.hideFavs))
         { Program.config.ExcludeFavorites = Program.hideFavs; Program.SaveConfig(); }
 
-        ImGui.SameLine(0, 16);
         ImGui.SameLine(0, 20);
-        if (ImGui.Checkbox("Inactive >=", ref Program.inactiveOn))
+        if (ImGui.Checkbox("Inactive >", ref Program.inactiveOn))
         { Program.config.InactiveEnabled = Program.inactiveOn; Program.SaveConfig(); }
         if (Program.inactiveOn)
         {
@@ -191,10 +199,18 @@ public static void Draw(int sw, int sh)
         if (ImGui.Combo("Sort", ref Program.sort, UIShared.Sorts, UIShared.Sorts.Length))
         { Program.config.SortOptionIndex = Program.sort; Program.SaveConfig(); }
 
-        ImGui.Separator();
-        ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.7f, 1f), Program.status);
         if (Program.working && !Program.isUnfriending)
-            ImGui.ProgressBar(-1f * (float)(ImGui.GetTime() % 1.0), new Vector2(-1, 6), "");
+        {
+            var dl = ImGui.GetWindowDrawList();
+            var p = ImGui.GetCursorScreenPos();
+            float barW = 220f;
+            uint trackU32 = ImGui.GetColorU32(new Vector4(0.14f, 0.13f, 0.20f, 1f));
+            float fillW = barW * (0.5f + 0.5f * (float)Math.Sin(ImGui.GetTime() * 4)) * 0.4f;
+            dl.AddRect(p + new Vector2(0, 4), p + new Vector2(barW, 8), trackU32, 4f, ImDrawFlags.RoundCornersAll, 1f);
+            dl.AddRect(p + new Vector2(0, 4), p + new Vector2(fillW, 8), ImGui.GetColorU32(UITheme.Accent), 4f, ImDrawFlags.RoundCornersAll, 1f);
+            dl.AddText(p + new Vector2(barW + 12, 0), ImGui.GetColorU32(UITheme.SubText), "Working...");
+            ImGui.Dummy(new Vector2(0, 16));
+        }
 
         var excludedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var tag in Program.config.ExcludedFavGroups)
@@ -274,214 +290,223 @@ public static void Draw(int sw, int sh)
         float listH = sh - ImGui.GetCursorPosY() - bottomBarH - ImGui.GetStyle().WindowPadding.Y * 2 - 60;
         if (listH < 80) listH = 80;
 
-                ImGui.BeginChild("##list", new Vector2(-1, listH), ImGuiChildFlags.Borders);
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, UITheme.Card);
+        ImGui.PushStyleColor(ImGuiCol.Border, UITheme.CardBorder);
+        ImGui.BeginChild("##list", new Vector2(-1, listH), ImGuiChildFlags.Borders);
 
-            ImGui.TextDisabled($"{"  ",-5}{"Name",-30} {"Score",-6} {"Last seen",-8}  {"Together",-9}  Group");
-            ImGui.Separator();
+        // Column header — fixed x offsets shared with the row layout below
+        const float COL_NAME = 48f, COL_SCORE = 268f, COL_AGO = 332f, COL_TOGETHER = 412f, COL_GROUP = 500f;
+        var hdrP = ImGui.GetCursorScreenPos();
+        var hdrDl = ImGui.GetWindowDrawList();
+        hdrDl.AddText(new Vector2(COL_NAME, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Name");
+        hdrDl.AddText(new Vector2(COL_SCORE, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Score");
+        hdrDl.AddText(new Vector2(COL_AGO, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Last seen");
+        hdrDl.AddText(new Vector2(COL_TOGETHER, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Together");
+        hdrDl.AddText(new Vector2(COL_GROUP, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Group");
+        var sepP = hdrP + new Vector2(0, ImGui.GetTextLineHeightWithSpacing() + 2);
+        hdrDl.AddLine(sepP + new Vector2(4, 0), sepP + new Vector2(ImGui.GetContentRegionAvail().X, 0),
+            ImGui.GetColorU32(UITheme.CardBorder), 1f);
+        ImGui.Dummy(new Vector2(0, ImGui.GetTextLineHeightWithSpacing() + 2));
 
-            const float IMG_SIZE = 32f;
-            const float ROW_H = IMG_SIZE + 4f;
+        const float IMG_SIZE = 32f;
+        const float ROW_H = IMG_SIZE + 4f;
 
-            for (int i = 0; i < Program.shown.Count; i++)
+        for (int i = 0; i < Program.shown.Count; i++)
+        {
+            var f = Program.shown[i];
+            var ago = string.IsNullOrEmpty(f.LastLogin) || !DateTime.TryParse(f.LastLogin, out var lastLogin)
+                ? "never"
+                : Program.Ago(lastLogin);
+            var together = Program.FormatTimeSpent(f.TimeSpentMs);
+            bool sel = Program.selected.Contains(i);
+            int score = FriendsManager.CalculateFriendScore(f, Program.favorites);
+            var scoreCol = score < 20 ? UITheme.Danger : score < 50 ? UITheme.Warning : UITheme.Success;
+
+            string groupLabel = "";
+            foreach (var (tag, ids) in Program.favByGroup.OrderBy(kv => kv.Key))
+                if (ids.Contains(f.Id))
+                { groupLabel = Program.favGroupNames.TryGetValue(tag, out var gn3) ? gn3 : tag; break; }
+
+            ImGui.PushID(i);
+            var rowStart = ImGui.GetCursorScreenPos();
+
+            if (sel)
             {
-                var f = Program.shown[i];
-                var ago = string.IsNullOrEmpty(f.LastLogin) || !DateTime.TryParse(f.LastLogin, out var lastLogin)
-                    ? "never"
-                    : Program.Ago(lastLogin);
-                var together = Program.FormatTimeSpent(f.TimeSpentMs);
-                bool sel = Program.selected.Contains(i);
-                int score = FriendsManager.CalculateFriendScore(f, Program.favorites);
-                var scoreCol = score < 20 ? new Vector4(1f, 0.3f, 0.3f, 1f) :
-                               score < 50 ? new Vector4(0.9f, 0.7f, 0.1f, 1f) :
-                               new Vector4(0.4f, 0.9f, 0.5f, 1f);
-
-                string groupLabel = "";
-                foreach (var (tag, ids) in Program.favByGroup.OrderBy(kv => kv.Key))
-                    if (ids.Contains(f.Id))
-                    { groupLabel = Program.favGroupNames.TryGetValue(tag, out var gn3) ? gn3 : tag; break; }
-
-                ImGui.PushID(i);
-                var rowStart = ImGui.GetCursorScreenPos();
-
-                if (ImGui.Selectable($"##s{i}", sel, ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowOverlap, new Vector2(0, ROW_H)))
-                {
-                    if (Raylib.IsKeyDown(KeyboardKey.LeftControl))
-                        _ = sel ? Program.selected.Remove(i) : Program.selected.Add(i);
-                    else
-                    {
-                        Program.selected.Clear();
-                        Program.selected.Add(i);
-                    }
-                }
-
-                // Right-click context menu for this friend
-                if (ImGui.BeginPopupContextItem("##friend_ctx"))
-                {
-                    // Ensure this row is selected when menu opens
-                    if (!Program.selected.Contains(i))
-                    {
-                        Program.selected.Clear();
-                        Program.selected.Add(i);
-                    }
-
-                    ImGui.TextDisabled(f.DisplayName ?? "");
-                    ImGui.Separator();
-
-                    if (ImGui.MenuItem("Open VRChat profile"))
-                    {
-                        try
-                        {
-                            var url = "https://vrchat.com/home/user/" + f.Id;
-                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                            {
-                                FileName = url,
-                                UseShellExecute = true
-                            });
-                        }
-                        catch { }
-                    }
-                    if (ImGui.MenuItem("Copy user ID"))
-                        ImGui.SetClipboardText(f.Id ?? "");
-                    if (ImGui.MenuItem("Copy display name"))
-                        ImGui.SetClipboardText(f.DisplayName ?? "");
-
-                    ImGui.Separator();
-
-                    bool isFav = Program.favorites.Contains(f.Id);
-                    if (isFav)
-                    {
-                        if (ImGui.MenuItem("Unfavorite"))
-                        {
-                            var uid = f.Id;
-                            var name = f.DisplayName;
-                            _ = Task.Run(async () =>
-                            {
-                                try
-                                {
-                                    await Program.api.RemoveFriendFavoriteAsync(uid);
-                                    Program.favorites.Remove(uid);
-                                    foreach (var set in Program.favByGroup.Values)
-                                        set.Remove(uid);
-                                    Program.ShowToast("Unfavorite", name);
-                                    Program.status = "Unfavorited " + name;
-                                }
-                                catch (Exception ex)
-                                {
-                                    Program.ShowToast("Unfavorite failed", ex.Message);
-                                }
-                            });
-                        }
-
-                        if (ImGui.BeginMenu("Move to group"))
-                        {
-                            for (int g = 0; g < 4; g++)
-                            {
-                                string tag = "group_" + g;
-                                string label = Program.favGroupNames.TryGetValue(tag, out var gn)
-                                    ? gn + " (" + tag + ")" : tag;
-                                // ASCII-only for ImGui
-                                label = new string(label.Select(c => c >= 32 && c <= 126 ? c : '?').ToArray());
-                                if (ImGui.MenuItem(label + "##mv" + g))
-                                {
-                                    var uid = f.Id;
-                                    var name = f.DisplayName;
-                                    var t = tag;
-                                    _ = Task.Run(async () =>
-                                    {
-                                        try
-                                        {
-                                            await Program.api.RemoveFriendFavoriteAsync(uid);
-                                            await Program.api.AddFriendFavoriteAsync(uid, t);
-                                            Program.favorites.Add(uid);
-                                            foreach (var set in Program.favByGroup.Values)
-                                                set.Remove(uid);
-                                            if (!Program.favByGroup.ContainsKey(t))
-                                                Program.favByGroup[t] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                                            Program.favByGroup[t].Add(uid);
-                                            Program.ShowToast("Moved", name + " -> " + t);
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            Program.ShowToast("Move failed", ex.Message);
-                                        }
-                                    });
-                                }
-                            }
-                            ImGui.EndMenu();
-                        }
-                    }
-                    else
-                    {
-                        if (ImGui.BeginMenu("Add to group"))
-                        {
-                            for (int g = 0; g < 4; g++)
-                            {
-                                string tag = "group_" + g;
-                                string label = Program.favGroupNames.TryGetValue(tag, out var gn)
-                                    ? gn + " (" + tag + ")" : tag;
-                                label = new string(label.Select(c => c >= 32 && c <= 126 ? c : '?').ToArray());
-                                if (ImGui.MenuItem(label + "##add" + g))
-                                {
-                                    var uid = f.Id;
-                                    var name = f.DisplayName;
-                                    var t = tag;
-                                    _ = Task.Run(async () =>
-                                    {
-                                        try
-                                        {
-                                            await Program.api.AddFriendFavoriteAsync(uid, t);
-                                            Program.favorites.Add(uid);
-                                            if (!Program.favByGroup.ContainsKey(t))
-                                                Program.favByGroup[t] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                                            Program.favByGroup[t].Add(uid);
-                                            Program.ShowToast("Favorited", name + " -> " + t);
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            Program.ShowToast("Favorite failed", ex.Message);
-                                        }
-                                    });
-                                }
-                            }
-                            ImGui.EndMenu();
-                        }
-                    }
-
-                    ImGui.Separator();
-                    if (ImGui.MenuItem("Unfriend"))
-                    {
-                        Program.selected.Clear();
-                        Program.selected.Add(i);
-                        _openUnfriendConfirm = true; // open modal next frame (can't open modal from inside context popup)
-                    }
-
-                    ImGui.EndPopup();
-                }
-
-                ImGui.SetCursorScreenPos(rowStart);
-                var tex = TextureCache.RequestTexture(f.ThumbnailUrl);
-                if (tex.HasValue && tex.Value.Id != 0)
-                    ImGui.Image((nint)tex.Value.Id, new Vector2(IMG_SIZE, IMG_SIZE));
-                else
-                {
-                    var dl = ImGui.GetWindowDrawList();
-                    dl.AddRectFilled(rowStart, rowStart + new Vector2(IMG_SIZE, IMG_SIZE), ImGui.GetColorU32(new Vector4(0.2f, 0.2f, 0.3f, 1f)));
-                    dl.AddText(rowStart + new Vector2(8, 8), ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.6f, 1f)), "?");
-                }
-
-                ImGui.SameLine();
-                float textY = rowStart.Y + (ROW_H - ImGui.GetTextLineHeight()) * 0.5f;
-                ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, textY));
-                ImGui.Text($"{f.DisplayName,-28}");
-                ImGui.SameLine();
-                ImGui.TextColored(scoreCol, $"{score,4}");
-                ImGui.SameLine();
-                ImGui.Text($"  {ago,8}  {together,9}  {groupLabel}");
-
-                ImGui.PopID();
+                var dl = ImGui.GetWindowDrawList();
+                dl.AddRectFilled(rowStart - new Vector2(4, 0), rowStart + new Vector2(ImGui.GetContentRegionAvail().X + 8, ROW_H),
+                    ImGui.GetColorU32(new Vector4(UITheme.Accent.X, UITheme.Accent.Y, UITheme.Accent.Z, 0.12f)));
             }
 
-            ImGui.EndChild();
+            if (ImGui.Selectable($"##s{i}", sel, ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowOverlap, new Vector2(0, ROW_H)))
+            {
+                if (Raylib.IsKeyDown(KeyboardKey.LeftControl))
+                    _ = sel ? Program.selected.Remove(i) : Program.selected.Add(i);
+                else
+                {
+                    Program.selected.Clear();
+                    Program.selected.Add(i);
+                }
+            }
+
+            // Right-click context menu for this friend
+            if (ImGui.BeginPopupContextItem("##friend_ctx"))
+            {
+                if (!Program.selected.Contains(i))
+                {
+                    Program.selected.Clear();
+                    Program.selected.Add(i);
+                }
+
+                ImGui.TextDisabled(f.DisplayName ?? "");
+                ImGui.Separator();
+
+                if (ImGui.MenuItem("Open VRChat profile"))
+                {
+                    try
+                    {
+                        var url = "https://vrchat.com/home/user/" + f.Id;
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = url, UseShellExecute = true });
+                    }
+                    catch { }
+                }
+                if (ImGui.MenuItem("Copy user ID"))
+                    ImGui.SetClipboardText(f.Id ?? "");
+                if (ImGui.MenuItem("Copy display name"))
+                    ImGui.SetClipboardText(f.DisplayName ?? "");
+
+                ImGui.Separator();
+
+                bool isFav = Program.favorites.Contains(f.Id);
+                if (isFav)
+                {
+                    if (ImGui.MenuItem("Unfavorite"))
+                    {
+                        var uid = f.Id; var name = f.DisplayName;
+                        _ = Task.Run(async () =>
+                        {
+                            try
+                            {
+                                await Program.api.RemoveFriendFavoriteAsync(uid);
+                                Program.favorites.Remove(uid);
+                                foreach (var set in Program.favByGroup.Values) set.Remove(uid);
+                                Program.ShowToast("Unfavorite", name);
+                                Program.status = "Unfavorited " + name;
+                            }
+                            catch (Exception ex) { Program.ShowToast("Unfavorite failed", ex.Message); }
+                        });
+                    }
+                    if (ImGui.BeginMenu("Move to group"))
+                    {
+                        for (int g = 0; g < 4; g++)
+                        {
+                            string tag = "group_" + g;
+                            string label = Program.favGroupNames.TryGetValue(tag, out var gn) ? gn + " (" + tag + ")" : tag;
+                            label = new string(label.Select(c => c >= 32 && c <= 126 ? c : '?').ToArray());
+                            if (ImGui.MenuItem(label + "##mv" + g))
+                            {
+                                var uid = f.Id; var name = f.DisplayName; var t = tag;
+                                _ = Task.Run(async () =>
+                                {
+                                    try
+                                    {
+                                        await Program.api.RemoveFriendFavoriteAsync(uid);
+                                        await Program.api.AddFriendFavoriteAsync(uid, t);
+                                        Program.favorites.Add(uid);
+                                        foreach (var set in Program.favByGroup.Values) set.Remove(uid);
+                                        if (!Program.favByGroup.ContainsKey(t))
+                                            Program.favByGroup[t] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                        Program.favByGroup[t].Add(uid);
+                                        Program.ShowToast("Moved", name + " -> " + t);
+                                    }
+                                    catch (Exception ex) { Program.ShowToast("Move failed", ex.Message); }
+                                });
+                            }
+                        }
+                        ImGui.EndMenu();
+                    }
+                }
+                else
+                {
+                    if (ImGui.BeginMenu("Add to group"))
+                    {
+                        for (int g = 0; g < 4; g++)
+                        {
+                            string tag = "group_" + g;
+                            string label = Program.favGroupNames.TryGetValue(tag, out var gn) ? gn + " (" + tag + ")" : tag;
+                            label = new string(label.Select(c => c >= 32 && c <= 126 ? c : '?').ToArray());
+                            if (ImGui.MenuItem(label + "##add" + g))
+                            {
+                                var uid = f.Id; var name = f.DisplayName; var t = tag;
+                                _ = Task.Run(async () =>
+                                {
+                                    try
+                                    {
+                                        await Program.api.AddFriendFavoriteAsync(uid, t);
+                                        Program.favorites.Add(uid);
+                                        if (!Program.favByGroup.ContainsKey(t))
+                                            Program.favByGroup[t] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                        Program.favByGroup[t].Add(uid);
+                                        Program.ShowToast("Favorited", name + " -> " + t);
+                                    }
+                                    catch (Exception ex) { Program.ShowToast("Favorite failed", ex.Message); }
+                                });
+                            }
+                        }
+                        ImGui.EndMenu();
+                    }
+                }
+
+                ImGui.Separator();
+                if (ImGui.MenuItem("Unfriend"))
+                {
+                    Program.selected.Clear();
+                    Program.selected.Add(i);
+                    _openUnfriendConfirm = true;
+                }
+                ImGui.EndPopup();
+            }
+
+            // Row content: avatar + aligned columns
+            ImGui.SetCursorScreenPos(rowStart);
+            var tex = TextureCache.RequestTexture(f.ThumbnailUrl);
+            if (tex.HasValue && tex.Value.Id != 0)
+                ImGui.Image((nint)tex.Value.Id, new Vector2(IMG_SIZE, IMG_SIZE));
+            else
+            {
+                var dl = ImGui.GetWindowDrawList();
+                var avatarP = rowStart + new Vector2(4, 4);
+                dl.AddRect(avatarP, avatarP + new Vector2(IMG_SIZE - 8, IMG_SIZE - 8), ImGui.GetColorU32(new Vector4(0.2f, 0.2f, 0.3f, 1f)), 6f, ImDrawFlags.RoundCornersAll, 1f);
+                dl.AddText(avatarP + new Vector2((IMG_SIZE - 16) * 0.4f, (IMG_SIZE - 16) * 0.2f), ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.6f, 1f)), "?");
+            }
+
+            float textY = rowStart.Y + (ROW_H - ImGui.GetTextLineHeight()) * 0.5f;
+            var rowDl = ImGui.GetWindowDrawList();
+            // Same x offsets as the column header above
+            rowDl.AddText(new Vector2(COL_NAME, textY), ImGui.GetColorU32(UITheme.Text),
+                f.DisplayName.Length > 32 ? f.DisplayName.Substring(0, 29) + "..." : f.DisplayName);
+            rowDl.AddText(new Vector2(COL_SCORE, textY), ImGui.GetColorU32(scoreCol), score.ToString());
+            rowDl.AddText(new Vector2(COL_AGO, textY), ImGui.GetColorU32(UITheme.SubText), ago);
+            rowDl.AddText(new Vector2(COL_TOGETHER, textY), ImGui.GetColorU32(UITheme.SubText), together);
+            rowDl.AddText(new Vector2(COL_GROUP, textY), ImGui.GetColorU32(UITheme.Accent), groupLabel);
+
+            if (sel)
+                rowDl.AddRect(rowStart - new Vector2(4, 2), rowStart + new Vector2(ImGui.GetContentRegionAvail().X + 4, ROW_H + 2),
+                    ImGui.GetColorU32(new Vector4(UITheme.Accent.X, UITheme.Accent.Y, UITheme.Accent.Z, 0.4f)), 0f, ImDrawFlags.RoundCornersAll, 1f);
+
+            ImGui.Dummy(new Vector2(0, ROW_H));
+            ImGui.PopID();
+
+            // subtle row separator
+            if (i < Program.shown.Count - 1)
+            {
+                var rp = ImGui.GetCursorScreenPos();
+                rowDl.AddLine(rp + new Vector2(4, 0), rp + new Vector2(ImGui.GetContentRegionAvail().X, 0),
+                    ImGui.GetColorU32(new Vector4(0.16f, 0.15f, 0.24f, 0.5f)), 1f);
+            }
+        }
+
+        ImGui.EndChild();
+        ImGui.PopStyleColor(2);
 
         // -- Notes editor (when exactly 1 selected) ---------------------------
         if (Program.selected.Count == 1)
@@ -509,16 +534,21 @@ public static void Draw(int sw, int sh)
         }
 
         ImGui.Spacing();
-        if (ImGui.Button("Mark All")) { for (int i = 0; i < Program.shown.Count; i++) Program.selected.Add(i); }
+        ImGui.Separator();
+        ImGui.Dummy(new Vector2(0, 4));
+        if (UIWidgets.Button("Mark All", new Vector2(90, 28), new Vector4(0.2f, 0.19f, 0.28f, 0.8f)))
+        { for (int i = 0; i < Program.shown.Count; i++) Program.selected.Add(i); }
         ImGui.SameLine();
-        if (ImGui.Button("Unmark All")) Program.selected.Clear();
-        ImGui.SameLine();
-        
-        if (ImGui.Button("Backup JSON"))
+        if (UIWidgets.Button("Unmark All", new Vector2(90, 28), new Vector4(0.2f, 0.19f, 0.28f, 0.8f)))
+            Program.selected.Clear();
+        ImGui.SameLine(0, 12);
+
+        if (UIWidgets.Button("Backup JSON", new Vector2(100, 28), new Vector4(0.2f, 0.19f, 0.28f, 0.8f)))
             File.WriteAllText($"backup_{DateTime.Now:yyyyMMdd_HHmmss}.json", JsonSerializer.Serialize(Program.shown, new JsonSerializerOptions { WriteIndented = true }));
 
-        ImGui.SameLine();
-        if (ImGui.Button("Bulk Select")) ImGui.OpenPopup("##bulk_menu");
+        ImGui.SameLine(0, 12);
+        if (UIWidgets.Button("Bulk Select", new Vector2(100, 28), new Vector4(0.2f, 0.19f, 0.28f, 0.8f)))
+            ImGui.OpenPopup("##bulk_menu");
         if (ImGui.BeginPopup("##bulk_menu"))
         {
             var inCutoff = Program.inactiveUnit switch
@@ -557,7 +587,7 @@ public static void Draw(int sw, int sh)
         string btnLabel = Program.isUnfriending ? (Program.isPaused ? "Resume" : "Pause") : $"Unfriend ({Program.selected.Count})";
         bool canUnfriend = Program.selected.Count > 0 || Program.isUnfriending;
         if (!canUnfriend) ImGui.BeginDisabled();
-        if (ImGui.Button(btnLabel))
+        if (UIWidgets.DangerButton(btnLabel, new Vector2(Math.Max(120f, ImGui.CalcTextSize(btnLabel).X + 36), 28)))
         {
             if (Program.isUnfriending) Program.isPaused = !Program.isPaused;
             else if (Program.selected.Count > 0) ImGui.OpenPopup("##confirm_unfriend");
@@ -573,15 +603,16 @@ public static void Draw(int sw, int sh)
 
         if (ImGui.BeginPopupModal("##confirm_unfriend", ImGuiWindowFlags.AlwaysAutoResize))
         {
-            ImGui.Text($"Permanently unfriend {Program.selected.Count} user(s)?");
+            ImGui.TextColored(UITheme.Danger, $"Permanently unfriend {Program.selected.Count} user(s)?");
             ImGui.Spacing();
-            if (ImGui.Button("Yes, do it", new Vector2(120, 0)))
+            if (UIWidgets.DangerButton("Yes, do it", new Vector2(120, 30)))
             {
                 _ = Task.Run(Program.StartUnfriendProcess);
                 ImGui.CloseCurrentPopup();
             }
             ImGui.SameLine();
-            if (ImGui.Button("Cancel", new Vector2(80, 0))) ImGui.CloseCurrentPopup();
+            if (UIWidgets.Button("Cancel", new Vector2(80, 30), new Vector4(0.2f, 0.19f, 0.28f, 1f)))
+                ImGui.CloseCurrentPopup();
             ImGui.EndPopup();
         }
     }

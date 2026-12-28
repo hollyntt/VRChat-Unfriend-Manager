@@ -22,11 +22,19 @@ public static void Draw()
         float oy = (sh - formH) * 0.5f;
 
         ImGui.SetCursorPos(new Vector2(ox, oy));
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, UITheme.Card);
+        ImGui.PushStyleColor(ImGuiCol.Border, UITheme.CardBorder);
         ImGui.BeginChild("##setup_card", new Vector2(formW, formH), ImGuiChildFlags.Borders);
 
-        ImGui.Spacing();
-        ImGui.Text("Install required");
-        ImGui.Separator();
+        var dl = ImGui.GetWindowDrawList();
+        var cp = ImGui.GetCursorScreenPos();
+        dl.AddRect(new Vector2(cp.X + formW * 0.5f - 20f, cp.Y + 10), new Vector2(cp.X + formW * 0.5f + 20f, cp.Y + 50),
+            ImGui.GetColorU32(UITheme.Warning), 12f, ImDrawFlags.RoundCornersAll, 1f);
+        dl.AddText(new Vector2(cp.X + formW * 0.5f - 8f, cp.Y + 18), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), "!");
+        ImGui.SetCursorScreenPos(new Vector2(cp.X + formW * 0.5f - ImGui.CalcTextSize("Install required").X * 0.5f, cp.Y + 64));
+        ImGui.TextColored(UITheme.Text, "Install required");
+        ImGui.SetCursorScreenPos(new Vector2(cp.X + formW * 0.5f - ImGui.CalcTextSize("Pick a folder so auto-updates work").X * 0.5f, cp.Y + 86));
+        ImGui.TextColored(UITheme.SubText, "Pick a folder so auto-updates work");
         ImGui.Spacing();
 
         string cur = InstallService.GetCurrentAppDir();
@@ -51,7 +59,7 @@ public static void Draw()
         if (ImGui.InputText("##install_path", ref path, 512))
             Program.setupInstallPath = path;
 
-        if (ImGui.Button("Browse..."))
+        if (UIWidgets.Button("Browse...", new Vector2(110, 30)))
         {
 #if WINDOWS_BUILD
             try
@@ -78,7 +86,7 @@ public static void Draw()
 #endif
         }
         ImGui.SameLine();
-        if (ImGui.Button("Use recommended"))
+        if (UIWidgets.Button("Use recommended", new Vector2(140, 30)))
             Program.setupInstallPath = Paths.DefaultInstallDir;
 
         ImGui.Spacing();
@@ -91,7 +99,7 @@ public static void Draw()
         ImGui.Spacing();
 
         float btnW = (formW - 48f) * 0.5f;
-        if (ImGui.Button("Install here", new Vector2(btnW, 36)))
+        if (UIWidgets.Button("Install here", new Vector2(btnW, 38)))
         {
             try
             {
@@ -112,7 +120,7 @@ public static void Draw()
             }
         }
         ImGui.SameLine();
-        if (ImGui.Button("Run portable", new Vector2(btnW, 36)))
+        if (UIWidgets.Button("Run portable", new Vector2(btnW, 38), new Vector4(0.2f, 0.19f, 0.28f, 1f)))
         {
             try
             {
@@ -132,5 +140,6 @@ public static void Draw()
             ImGui.TextColored(new Vector4(0.7f, 0.6f, 0.9f, 1f), Program.status);
 
         ImGui.EndChild();
+        ImGui.PopStyleColor(2);
     }
 }

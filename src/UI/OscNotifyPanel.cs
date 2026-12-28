@@ -22,10 +22,7 @@ public static class OscNotifyPanel
         }
 
         ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Text("OSC notifications");
-        ImGui.Separator();
-        ImGui.TextDisabled("Send short messages over OSC (VRChat chatbox by default).");
+        UIWidgets.SectionHeader("OSC notifications", "VRChat chatbox by default");
 
         bool enabled = Program.config.OscNotifyEnabled;
         if (ImGui.Checkbox("Enable OSC notifications", ref enabled))

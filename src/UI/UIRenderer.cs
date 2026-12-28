@@ -30,12 +30,17 @@ public static class UIRenderer
         ImGui.PushStyleColor(ImGuiCol.ChildBg, UITheme.Sidebar);
         ImGui.BeginChild("##sidebar", new Vector2(sw, h), ImGuiChildFlags.Borders);
 
-        ImGui.Dummy(new Vector2(0, 22));
-        ImGui.SetCursorPosX(20);
-        ImGui.TextColored(UITheme.Accent, "VRCUFM");
-        ImGui.SetCursorPosX(20);
+        var dl = ImGui.GetWindowDrawList();
+        var sp = ImGui.GetWindowPos();
+
+        // Logo block: rounded accent tile + "V" + wordmark
+        dl.AddRectFilled(new Vector2(sp.X + 14, sp.Y + 16), new Vector2(sp.X + 50, sp.Y + 52), ImGui.GetColorU32(UITheme.Accent));
+        dl.AddText(new Vector2(sp.X + 24, sp.Y + 26), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), "V");
+        ImGui.SetCursorScreenPos(new Vector2(sp.X + 60, sp.Y + 18));
+        ImGui.TextColored(UITheme.Text, "VRCUFM");
+        ImGui.SetCursorScreenPos(new Vector2(sp.X + 60, sp.Y + 38));
         ImGui.TextColored(UITheme.SubText, "v" + Program.AppVersion);
-        ImGui.Dummy(new Vector2(0, 28));
+        ImGui.Dummy(new Vector2(0, 40));
 
         for (int i = 0; i < UIShared.NavLabels.Length; i++)
         {
@@ -47,9 +52,18 @@ public static class UIRenderer
         }
 
         // Bottom actions
-        float bottom = ImGui.GetWindowHeight() - 100;
+        float bottom = ImGui.GetWindowHeight() - 128;
         if (bottom > ImGui.GetCursorPosY())
             ImGui.SetCursorPosY(bottom);
+
+        if (Program.working)
+        {
+            var spinner = new Vector4(UITheme.Accent.X, UITheme.Accent.Y, UITheme.Accent.Z, 0.6f + 0.4f * (float)Math.Sin(ImGui.GetTime() * 6));
+            dl.AddCircle(new Vector2(sp.X + 20, sp.Y + bottom + 10), 4, ImGui.GetColorU32(spinner));
+            ImGui.SetCursorScreenPos(new Vector2(sp.X + 34, sp.Y + bottom + 4));
+            ImGui.TextColored(UITheme.SubText, "Working...");
+            bottom += 28;
+        }
 
         ImGui.SetCursorPosX(12);
         if (UIWidgets.NavButton("Refresh", false, new Vector2(sw - 24, 32)) && !Program.working)
@@ -88,14 +102,18 @@ public static class UIRenderer
         ImGui.PushStyleColor(ImGuiCol.ChildBg, UITheme.Bg);
         ImGui.BeginChild("##content", new Vector2(w - sw, h), ImGuiChildFlags.Borders);
 
-        ImGui.Dummy(new Vector2(0, 12));
-        ImGui.SetCursorPosX(20);
+        ImGui.Dummy(new Vector2(0, 20));
+        ImGui.SetCursorPosX(24);
         ImGui.TextColored(UITheme.Text, UIShared.NavLabels[Math.Clamp(UIAnim.Page, 0, UIShared.NavLabels.Length - 1)]);
-        ImGui.SetCursorPosX(20);
-        ImGui.TextColored(UITheme.SubText, Program.status ?? "");
-        ImGui.Dummy(new Vector2(0, 6));
-        ImGui.Separator();
+        if (!string.IsNullOrEmpty(Program.status))
+        {
+            ImGui.SameLine();
+            ImGui.Spacing();
+            ImGui.TextColored(UITheme.SubText, Program.status);
+        }
         ImGui.Dummy(new Vector2(0, 8));
+        ImGui.Separator();
+        ImGui.Dummy(new Vector2(0, 12));
 
         float contentH = ImGui.GetContentRegionAvail().Y - 8;
         ImGui.BeginChild("##page", new Vector2(-1, contentH), ImGuiChildFlags.Borders);
@@ -123,5 +141,8 @@ public static class UIRenderer
         ImGui.EndChild(); // page
         ImGui.EndChild(); // content
         ImGui.PopStyleColor();
+
+        // Toasts on top of everything
+        UIWidgets.DrawToasts();
     }
 }

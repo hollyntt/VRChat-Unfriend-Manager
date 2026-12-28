@@ -21,11 +21,8 @@ public static class SettingsTab
         float availH = ImGui.GetContentRegionAvail().Y;
         ImGui.BeginChild("##settings_scroll", new Vector2(0, Math.Max(100f, availH)), ImGuiChildFlags.None, ImGuiWindowFlags.AlwaysVerticalScrollbar);
 
-        ImGui.Spacing();
-        ImGui.Text("VRChat Accounts");
-        ImGui.Separator();
-        ImGui.TextDisabled("Manage saved VRChat login sessions and account settings.");
-        if (ImGui.Button("Manage accounts", new Vector2(220, 34)))
+        UIWidgets.SectionHeader("VRChat Accounts", "Manage saved login sessions and account settings");
+        if (UIWidgets.Button("Manage accounts", new Vector2(160, 32)))
             _manageAccountsOpen = true;
 
         var profiles = Program.Accounts.Profiles;
@@ -131,8 +128,7 @@ public static class SettingsTab
         }
 
         ImGui.Spacing();
-        ImGui.Text("Startup Options");
-        ImGui.Separator();
+        UIWidgets.SectionHeader("Startup Options", "How the app launches and integrates");
 
         bool runOnStartup = Program.config.RunOnStartup;
         if (ImGui.Checkbox("Run on system startup", ref runOnStartup))
@@ -179,7 +175,7 @@ public static class SettingsTab
             Program.config.VrcxStartupDesktop || Program.config.VrcxStartupVr)
         {
             ImGui.Spacing();
-            ImGui.Text("Legacy VRCX Integration");
+            UIWidgets.SectionHeader("Legacy VRCX Integration");
             if (VRCXDataService.IsAvailable)
                 ImGui.TextColored(new Vector4(0.4f, 0.9f, 0.5f, 1f), "[OK] Legacy VRCX database found - time together data enabled");
             else
@@ -207,7 +203,7 @@ public static class SettingsTab
             Program.config.VrcxZeroStartupDesktop || Program.config.VrcxZeroStartupVr)
         {
             ImGui.Spacing();
-            ImGui.Text("VRCX-0 Integration");
+            UIWidgets.SectionHeader("VRCX-0 Integration");
             if (VRCXZeroDataService.IsAvailable)
                 ImGui.TextColored(new Vector4(0.4f, 0.9f, 0.5f, 1f), "[OK] VRCX-0 database found - time together data enabled");
             else
@@ -233,7 +229,7 @@ public static class SettingsTab
         if (Directory.Exists(Paths.VrcNextBase))
         {
             ImGui.Spacing();
-            ImGui.Text("VRCNext Integration");
+            UIWidgets.SectionHeader("VRCNext Integration");
             if (VRCNextDataService.IsAvailable)
                 ImGui.TextColored(new Vector4(0.4f, 0.9f, 0.5f, 1f), "[OK] VRCNData.db found - time together data enabled");
             else
@@ -257,9 +253,7 @@ public static class SettingsTab
         }
 
         ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Text("Updates");
-        ImGui.Separator();
+        UIWidgets.SectionHeader("Updates", "Keep VRCUFM current");
 
         bool autoCheck = Program.config.AutoCheckUpdates;
         if (ImGui.Checkbox("Auto-check for updates", ref autoCheck))
@@ -297,9 +291,7 @@ public static class SettingsTab
         }
 
         ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Text("Auto-Unfriend Scheduler");
-        ImGui.Separator();
+        UIWidgets.SectionHeader("Auto-Unfriend Scheduler", "Run the unfriend pass automatically");
 
         bool autoEnabled = Program.config.AutoUnfriendEnabled;
         if (ImGui.Checkbox("Enable Auto-Unfriend", ref autoEnabled))
@@ -475,12 +467,12 @@ public static class SettingsTab
             var next = SchedulerService.GetNextScheduledRun();
             if (next.HasValue)
             {
-                var col = next.Value < DateTime.Now ? new Vector4(1f, 0.5f, 0.3f, 1f) : new Vector4(0.4f, 0.9f, 0.5f, 1f);
-                ImGui.TextColored(col, $"Next run: {next.Value:ddd dd MMM yyyy  hh:mm tt}");
+                var col2 = next.Value < DateTime.Now ? UITheme.Warning : UITheme.Success;
+                ImGui.TextColored(col2, $"Next run: {next.Value:ddd dd MMM yyyy  hh:mm tt}");
             }
             else
             {
-                ImGui.TextColored(new Vector4(1f, 0.5f, 0.3f, 1f), "Next run: invalid date");
+                ImGui.TextColored(UITheme.Warning, "Next run: invalid date");
             }
 
             // -- Friend-limit trigger ----------------------------------------
@@ -550,9 +542,7 @@ public static class SettingsTab
 
         // -- Unfriend History ------------------------------------------------
         ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Text("Unfriend History");
-        ImGui.Separator();
+        UIWidgets.SectionHeader("Unfriend History", "Recently removed users");
 
         bool showStats = Program.config.ShowStatsPanel;
         if (ImGui.Checkbox("Show stats panel on Friends tab", ref showStats))

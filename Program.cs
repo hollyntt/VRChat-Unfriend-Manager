@@ -84,6 +84,8 @@ namespace VRCUFM
         internal static bool shouldExit = false;
 
         internal static List<Notification> incomingFriendRequests = new();
+        /// <summary>Inline notification stack drawn by <c>UIWidgets.DrawToasts</c>.</summary>
+        internal static readonly List<ToastItem> Toasts = new();
         internal static bool autoDecline = false;
         internal static bool autoSendBack = false;
         internal static bool onlyStrangers = true;
@@ -540,6 +542,20 @@ namespace VRCUFM
         internal static void ShowToast(string title, string msg)
         {
             Console.WriteLine($"[Toast] {title}: {msg}");
+            bool fail = title.Contains("fail", StringComparison.OrdinalIgnoreCase) ||
+                       title.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                       title.Contains("cancelled", StringComparison.OrdinalIgnoreCase);
+            lock (Toasts)
+            {
+                if (Toasts.Count < 8)
+                    Toasts.Add(new ToastItem
+                    {
+                        Title = title,
+                        Msg = msg,
+                        Remaining = 4f,
+                        TextCol = fail ? UITheme.Danger : (title.Contains("complete", StringComparison.OrdinalIgnoreCase) || title.Contains("success", StringComparison.OrdinalIgnoreCase) ? UITheme.Success : UITheme.Accent)
+                    });
+            }
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
             {
                 try { Process.Start("notify-send", $"\"{title}\" \"{msg}\""); } catch { }

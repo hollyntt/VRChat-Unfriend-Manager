@@ -14,19 +14,16 @@ public static class GroupsTab
 {
 public static void Draw(int sw, int sh)
     {
-        ImGui.Spacing();
-        ImGui.TextWrapped("These are your VRChat native favorite groups. Membership is managed inside VRChat. Use the toggles to exclude a group from the Friends list.");
-        ImGui.Spacing();
+    UIWidgets.SectionHeader("Favorite Groups", "Membership is managed inside VRChat; toggles exclude groups from the Friends list");
 
-        if (ImGui.Button("Refresh Groups")) _ = Program.Refresh();
+    if (UIWidgets.Button("Refresh Groups", new Vector2(130, 30))) _ = Program.Refresh();
         ImGui.SameLine();
-        ImGui.TextDisabled($"  {Program.favByGroup.Count} group(s) detected, {Program.favGroupNames.Count} named");
-        ImGui.Separator();
+    ImGui.TextDisabled($"{Program.favByGroup.Count} group(s) detected, {Program.favGroupNames.Count} named");
         ImGui.Spacing();
 
         if (Program.favByGroup.Count == 0)
         {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "No favorite groups found.");
+        ImGui.TextColored(UITheme.Warning, "No favorite groups found.");
             return;
         }
 
@@ -39,11 +36,10 @@ public static void Draw(int sw, int sh)
             bool excluded = Program.config.ExcludedFavGroups.Contains(tag);
 
             ImGui.BeginGroup();
-
-            ImGui.TextColored(new Vector4(0.75f, 0.55f, 1f, 1f), displayName.Replace("&", "&&"));
+        ImGui.TextColored(UITheme.Accent, displayName.Replace("&", "&&"));
             ImGui.SameLine();
-            ImGui.TextDisabled($"[{tag}] ({ids.Count})");
-            ImGui.SameLine();
+        ImGui.TextDisabled($"({ids.Count})");
+        ImGui.SameLine(0, 10);
             if (ImGui.Checkbox($"Exclude##{tag}", ref excluded))
             {
                 if (excluded) { if (!Program.config.ExcludedFavGroups.Contains(tag)) Program.config.ExcludedFavGroups.Add(tag); }
@@ -52,31 +48,39 @@ public static void Draw(int sw, int sh)
             }
 
             float cardH = Math.Min(ids.Count * (ImGui.GetTextLineHeightWithSpacing() + 6) + 12, sh * 0.5f);
-                        ImGui.BeginChild($"##grp_{tag}", new Vector2(colW, cardH), ImGuiChildFlags.Borders);
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, UITheme.Card);
+        ImGui.PushStyleColor(ImGuiCol.Border, UITheme.CardBorder);
+        ImGui.BeginChild($"##grp_{tag}", new Vector2(colW, cardH), ImGuiChildFlags.Borders);
 
-                foreach (var id in ids)
+        foreach (var id in ids)
+        {
+            var f = Program.friends.FirstOrDefault(x => x.Id == id);
+            if (f != null)
                 {
-                    var f = Program.friends.FirstOrDefault(x => x.Id == id);
-                    if (f != null)
-                    {
-                        var tex = TextureCache.RequestTexture(f.ThumbnailUrl);
-                        if (tex.HasValue && tex.Value.Id != 0)
-                            ImGui.Image((nint)tex.Value.Id, new Vector2(24, 24));
-                        else
-                            ImGui.Dummy(new Vector2(24, 24));
-                        ImGui.SameLine();
-                        ImGui.Text(f.DisplayName);
-                        ImGui.SameLine();
-                        ImGui.TextDisabled($"  {Program.FormatTimeSpent(f.TimeSpentMs)}");
-                    }
+                var tex = TextureCache.RequestTexture(f.ThumbnailUrl);
+                if (tex.HasValue && tex.Value.Id != 0)
+                    ImGui.Image((nint)tex.Value.Id, new Vector2(24, 24));
                     else
                     {
-                        ImGui.TextDisabled(id);
+                    var dl = ImGui.GetWindowDrawList();
+                    var p = ImGui.GetCursorScreenPos();
+                    dl.AddRect(p, p + new Vector2(24, 24), ImGui.GetColorU32(new Vector4(0.2f, 0.2f, 0.3f, 1f)), 5f, ImDrawFlags.RoundCornersAll, 1f);
+                    dl.AddText(p + new Vector2(9, 5), ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.6f, 1f)), "?");
+                    ImGui.Dummy(new Vector2(24, 24));
                     }
+                ImGui.SameLine();
+                ImGui.Text(f.DisplayName);
+                ImGui.SameLine();
+                ImGui.TextDisabled($"  {Program.FormatTimeSpent(f.TimeSpentMs)}");
+            }
+            else
+            {
+                ImGui.TextDisabled(id);
                 }
+        }
 
             ImGui.EndChild();
-
+        ImGui.PopStyleColor(2);
             ImGui.EndGroup();
             ImGui.SameLine(0, 12);
         }

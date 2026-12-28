@@ -20,18 +20,23 @@ public static void Draw()
         float formH = 310f;
         float ox = (sw - formW) * 0.5f;
         float oy = (sh - formH) * 0.5f;
-        float pad = 16f;
+        float pad = 20f;
         float fieldW = formW - pad * 2;
 
         ImGui.SetCursorPos(new Vector2(ox, oy));
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, UITheme.Card);
+        ImGui.PushStyleColor(ImGuiCol.Border, UITheme.CardBorder);
         ImGui.BeginChild("##login_card", new Vector2(formW, formH), ImGuiChildFlags.Borders);
 
-        ImGui.Spacing();
-        var title = "VRChat Unfriend Manager";
-        ImGui.SetCursorPosX((formW - ImGui.CalcTextSize(title).X) * 0.5f);
-        ImGui.TextColored(UITheme.Accent, title);
-        ImGui.Spacing();
-        ImGui.Separator();
+        var dl = ImGui.GetWindowDrawList();
+        var cp = ImGui.GetCursorScreenPos();
+        dl.AddRect(new Vector2(cp.X + formW * 0.5f - 20f, cp.Y + 10), new Vector2(cp.X + formW * 0.5f + 20f, cp.Y + 50),
+            ImGui.GetColorU32(UITheme.Accent), 12f, ImDrawFlags.RoundCornersAll, 1f);
+        dl.AddText(new Vector2(cp.X + formW * 0.5f - 10f, cp.Y + 18), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), "V");
+        ImGui.SetCursorScreenPos(new Vector2(cp.X + formW * 0.5f - ImGui.CalcTextSize("VRChat Unfriend Manager").X * 0.5f, cp.Y + 64));
+        ImGui.TextColored(UITheme.Text, "VRChat Unfriend Manager");
+        ImGui.SetCursorScreenPos(new Vector2(cp.X + formW * 0.5f - ImGui.CalcTextSize("Sign in to your account").X * 0.5f, cp.Y + 86));
+        ImGui.TextColored(UITheme.SubText, "Sign in to your account");
         ImGui.Spacing();
 
         bool isSigningIn = Program.status == "Signing in...";
@@ -86,9 +91,10 @@ public static void Draw()
 
         bool canLogin = !Program.working && !isSigningIn && !string.IsNullOrWhiteSpace(Program.user) && !string.IsNullOrWhiteSpace(Program.pass);
 
+        ImGui.Spacing();
         ImGui.SetCursorPosX(pad);
         if (!canLogin) ImGui.BeginDisabled();
-        if (ImGui.Button(Program.working || isSigningIn ? "Signing in..." : "Login", new Vector2(fieldW, 34)))
+        if (UIWidgets.Button("Login", new Vector2(fieldW, 36)))
         {
             Program.working = true;
             Program.status = "Signing in...";
@@ -126,6 +132,7 @@ public static void Draw()
             });
         }
         if (!canLogin) ImGui.EndDisabled();
+        ImGui.PopStyleColor(2);
 
         ImGui.EndChild();
     }

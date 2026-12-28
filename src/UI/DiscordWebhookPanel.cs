@@ -24,10 +24,7 @@ public static class DiscordWebhookPanel
         }
 
         ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Text("Discord notifications");
-        ImGui.Separator();
-        ImGui.TextDisabled("Send clean embeds to a channel when things happen.");
+        UIWidgets.SectionHeader("Discord notifications", "Send clean embeds to a channel");
 
         bool enabled = Program.config.DiscordWebhookEnabled;
         if (ImGui.Checkbox("Enable Discord webhook", ref enabled))

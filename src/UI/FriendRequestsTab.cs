@@ -20,8 +20,10 @@ public static class FriendRequestsTab
     {
         ImGui.Spacing();
 
-        ImGui.Text("Auto-Decline Incoming Friend Requests");
-        ImGui.Separator();
+        // ── Auto-decline card ──────────────────────────────────────────────────
+        float pad = UIWidgets.CardBegin("##autodecline_card", 12f, 0f);
+        ImGui.SetCursorPosX(pad);
+        UIWidgets.SectionHeader("Auto-Decline Incoming Friend Requests", "checks every 60s");
 
         if (ImGui.Checkbox("Enable Auto-Decline", ref Program.autoDecline))
         {
@@ -30,12 +32,9 @@ public static class FriendRequestsTab
             if (Program.autoDecline) SchedulerService.StartAutoDeclineChecker();
             else { Program.autoDeclineCts?.Cancel(); Program.autoDeclineCts = null; }
         }
-        ImGui.SameLine();
-        ImGui.TextDisabled("(checks every 60s)");
 
         if (Program.autoDecline)
         {
-            ImGui.Indent();
             if (ImGui.Checkbox("Only decline requests from strangers (not current friends or people you've played with)", ref Program.onlyStrangers))
             {
                 Program.config.AutoDeclineOnlyFromStrangers = Program.onlyStrangers;
@@ -57,12 +56,8 @@ public static class FriendRequestsTab
                 Program.config.AutoSendRequestBack = Program.autoSendBack;
                 Program.SaveConfig();
             }
-            ImGui.Unindent();
         }
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
+        UIWidgets.CardEnd(pad);
 
         // ── Search (debounced) + filters ─────────────────────────────────
         ImGui.SetNextItemWidth(sw * 0.35f);
@@ -97,7 +92,7 @@ public static class FriendRequestsTab
         ImGui.Checkbox("Hidden only", ref _filterHiddenOnly);
 
         ImGui.Spacing();
-        if (ImGui.Button("Refresh Requests"))
+        if (UIWidgets.Button("Refresh Requests", new Vector2(140, 30)))
         {
             FriendRequestEnricher.ClearHiddenCache();
             _ = Program.RefreshFriendRequests();
@@ -112,11 +107,13 @@ public static class FriendRequestsTab
         var filtered = FilterRequests(Program.incomingFriendRequests);
 
         float listH = sh - ImGui.GetCursorPosY() - 40;
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, UITheme.Card);
+        ImGui.PushStyleColor(ImGuiCol.Border, UITheme.CardBorder);
         ImGui.BeginChild("##reqlist", new Vector2(-1, listH), ImGuiChildFlags.Borders);
 
         if (filtered.Count == 0)
         {
-            ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f),
+            ImGui.TextColored(UITheme.SubText,
                 Program.incomingFriendRequests.Count == 0
                     ? "No incoming friend requests."
                     : "No requests match the current filters.");
@@ -135,7 +132,7 @@ public static class FriendRequestsTab
                 var badgeCol = badge == "New"
                     ? new Vector4(0.55f, 0.55f, 0.65f, 1f)
                     : badge.StartsWith("Met once")
-                        ? new Vector4(0.4f, 0.85f, 0.55f, 1f)
+                        ? UITheme.Success
                         : new Vector4(0.65f, 0.5f, 0.95f, 1f);
 
                 ImGui.PushID(req.Id);
@@ -208,6 +205,7 @@ public static class FriendRequestsTab
         }
 
         ImGui.EndChild();
+        ImGui.PopStyleColor(2);
     }
 
     static List<Notification> FilterRequests(List<Notification> source)
