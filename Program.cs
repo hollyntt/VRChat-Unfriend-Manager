@@ -929,23 +929,39 @@ namespace VRCUFM
             Paths.EnsureExists();
             try
             {
-                // Start with the legacy/default config, then identify a previously-used
-                // account by its saved auth cookie before restoring the session.
+                // Start with the legacy/default config. The default user.config also
+                // carries an "ActiveAccountId" pointer written by PersistActiveAccount
+                // on every account switch, so the last-selected account is restored
+                // across restarts (previously lost on Linux every launch).
                 if (File.Exists(Paths.ConfigFile))
                 {
                     var defaultConfig = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(Paths.ConfigFile));
                     if (defaultConfig != null) config = defaultConfig;
                 }
 
-                var matched = Accounts.FindByCookie(config.Cookie);
-                if (!matched.IsDefault)
+                // Prefer the persisted ActiveAccountId pointer (set by the
+                // AccountManager constructor via RestoreLastActiveAccount). If it
+                // points at a real non-default profile, use that profile's config
+                // directly — no cookie-matching heuristic needed.
+                var active = Accounts.CurrentProfile;
+                if (!active.IsDefault && File.Exists(active.ConfigPath))
                 {
-                    Accounts.SwitchProfile(matched.Id);
-                    config = Accounts.LoadProfile(matched);
+                    config = Accounts.LoadProfile(active);
                 }
-                else if (File.Exists(Accounts.CurrentProfile.ConfigPath))
+                else
                 {
-                    config = Accounts.LoadCurrentProfile();
+                    // Fall back to cookie-based matching for legacy installs that
+                    // predate the ActiveAccountId pointer.
+                    var matched = Accounts.FindByCookie(config.Cookie);
+                    if (!matched.IsDefault && File.Exists(matched.ConfigPath))
+                    {
+                        config = Accounts.LoadProfile(matched);
+                        Accounts.SwitchProfile(matched.Id);
+                    }
+                    else if (File.Exists(Accounts.CurrentProfile.ConfigPath))
+                    {
+                        config = Accounts.LoadCurrentProfile();
+                    }
                 }
             }
             catch { }

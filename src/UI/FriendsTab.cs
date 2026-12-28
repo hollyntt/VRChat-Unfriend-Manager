@@ -27,26 +27,12 @@ public static void Draw(int sw, int sh)
         if (Program.config.ShowStatsPanel && Program.friends.Count > 0)
         {
             var stats = FriendsManager.CalculateStats(Program.friends, Program.favorites, Program.favByGroup);
-            float pad = UIWidgets.CardBegin("##stats_card", 12f, 0f);
-            ImGui.SetCursorPosX(pad);
+            // Compact single-line strip (matches the pre-overhead density).
             ImGui.TextColored(UITheme.Accent, "Friend Stats");
             ImGui.SameLine();
-            ImGui.TextDisabled($"  Total: {stats.TotalFriends}   |   Favorites: {stats.FavoritesCount}");
-
-            void StatCell(string label, string value, Vector4? color)
-            {
-                ImGui.SetCursorPosX(pad);
-                ImGui.TextDisabled(label);
-                ImGui.SameLine(0, 8);
-                ImGui.TextColored(color ?? UITheme.Text, value);
-            }
-
-            StatCell("Online", stats.OnlineFriends.ToString(), UITheme.Success);
-            StatCell("Inactive", stats.InactiveFriends.ToString(), UITheme.Warning);
-            StatCell("Ghosts", stats.GhostFriends.ToString(), new Vector4(0.65f, 0.63f, 0.75f, 1f));
-            StatCell("Avg together", Program.FormatTimeSpent((long)stats.AverageTimeTogetherMs), null);
-            StatCell("Total together", Program.FormatTimeSpent(stats.TotalTimeTogetherMs), null);
-            UIWidgets.CardEnd(pad);
+            ImGui.TextDisabled($"  Total: {stats.TotalFriends}  |  Online: {stats.OnlineFriends}  |  Inactive: {stats.InactiveFriends}  |  Ghosts: {stats.GhostFriends}  |  Favorites: {stats.FavoritesCount}");
+            ImGui.TextDisabled($"Avg time together: {Program.FormatTimeSpent((long)stats.AverageTimeTogetherMs)}  |  Total: {Program.FormatTimeSpent(stats.TotalTimeTogetherMs)}");
+            ImGui.Spacing();
         }
 
         if (ImGui.Checkbox("Hide Favorites", ref Program.hideFavs))
@@ -294,15 +280,17 @@ public static void Draw(int sw, int sh)
         ImGui.PushStyleColor(ImGuiCol.Border, UITheme.CardBorder);
         ImGui.BeginChild("##list", new Vector2(-1, listH), ImGuiChildFlags.Borders);
 
-        // Column header — fixed x offsets shared with the row layout below
+        // Column header — x offsets are RELATIVE to the list child's left edge,
+        // shared with the row layout below.
         const float COL_NAME = 48f, COL_SCORE = 268f, COL_AGO = 332f, COL_TOGETHER = 412f, COL_GROUP = 500f;
         var hdrP = ImGui.GetCursorScreenPos();
         var hdrDl = ImGui.GetWindowDrawList();
-        hdrDl.AddText(new Vector2(COL_NAME, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Name");
-        hdrDl.AddText(new Vector2(COL_SCORE, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Score");
-        hdrDl.AddText(new Vector2(COL_AGO, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Last seen");
-        hdrDl.AddText(new Vector2(COL_TOGETHER, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Together");
-        hdrDl.AddText(new Vector2(COL_GROUP, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Group");
+        float baseX = hdrP.X + 4; // match the 4px left inset used by the row separators
+        hdrDl.AddText(new Vector2(baseX + COL_NAME, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Name");
+        hdrDl.AddText(new Vector2(baseX + COL_SCORE, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Score");
+        hdrDl.AddText(new Vector2(baseX + COL_AGO, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Last seen");
+        hdrDl.AddText(new Vector2(baseX + COL_TOGETHER, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Together");
+        hdrDl.AddText(new Vector2(baseX + COL_GROUP, hdrP.Y), ImGui.GetColorU32(UITheme.SubText), "Group");
         var sepP = hdrP + new Vector2(0, ImGui.GetTextLineHeightWithSpacing() + 2);
         hdrDl.AddLine(sepP + new Vector2(4, 0), sepP + new Vector2(ImGui.GetContentRegionAvail().X, 0),
             ImGui.GetColorU32(UITheme.CardBorder), 1f);
@@ -347,6 +335,11 @@ public static void Draw(int sw, int sh)
                     Program.selected.Add(i);
                 }
             }
+
+            // AllowOverlap means the Selectable does NOT advance the cursor; the
+            // Dummy below owns the row pitch. Without it every row stacks at the
+            // same Y and the drawn avatars/text overlap.
+            ImGui.Dummy(new Vector2(0, ROW_H));
 
             // Right-click context menu for this friend
             if (ImGui.BeginPopupContextItem("##friend_ctx"))
@@ -466,7 +459,8 @@ public static void Draw(int sw, int sh)
                 ImGui.EndPopup();
             }
 
-            // Row content: avatar + aligned columns
+            // Row content: avatar + aligned columns. Widget-based text (the proven
+            // original approach) so names always render and rows auto-size.
             ImGui.SetCursorScreenPos(rowStart);
             var tex = TextureCache.RequestTexture(f.ThumbnailUrl);
             if (tex.HasValue && tex.Value.Id != 0)
@@ -475,25 +469,30 @@ public static void Draw(int sw, int sh)
             {
                 var dl = ImGui.GetWindowDrawList();
                 var avatarP = rowStart + new Vector2(4, 4);
-                dl.AddRect(avatarP, avatarP + new Vector2(IMG_SIZE - 8, IMG_SIZE - 8), ImGui.GetColorU32(new Vector4(0.2f, 0.2f, 0.3f, 1f)), 6f, ImDrawFlags.RoundCornersAll, 1f);
-                dl.AddText(avatarP + new Vector2((IMG_SIZE - 16) * 0.4f, (IMG_SIZE - 16) * 0.2f), ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.6f, 1f)), "?");
+                dl.AddRectFilled(avatarP, avatarP + new Vector2(IMG_SIZE - 8, IMG_SIZE - 8),
+                    ImGui.GetColorU32(new Vector4(0.2f, 0.2f, 0.3f, 1f)), 6f);
+                dl.AddText(avatarP + new Vector2((IMG_SIZE - 16) * 0.4f, (IMG_SIZE - 16) * 0.2f),
+                    ImGui.GetColorU32(new Vector4(0.5f, 0.5f, 0.6f, 1f)), "?");
+                ImGui.Dummy(new Vector2(IMG_SIZE, IMG_SIZE));
             }
 
             float textY = rowStart.Y + (ROW_H - ImGui.GetTextLineHeight()) * 0.5f;
             var rowDl = ImGui.GetWindowDrawList();
-            // Same x offsets as the column header above
-            rowDl.AddText(new Vector2(COL_NAME, textY), ImGui.GetColorU32(UITheme.Text),
+            float bx = rowStart.X;
+
+            rowDl.AddText(new Vector2(bx + COL_NAME, textY), ImGui.GetColorU32(UITheme.Text),
                 f.DisplayName.Length > 32 ? f.DisplayName.Substring(0, 29) + "..." : f.DisplayName);
-            rowDl.AddText(new Vector2(COL_SCORE, textY), ImGui.GetColorU32(scoreCol), score.ToString());
-            rowDl.AddText(new Vector2(COL_AGO, textY), ImGui.GetColorU32(UITheme.SubText), ago);
-            rowDl.AddText(new Vector2(COL_TOGETHER, textY), ImGui.GetColorU32(UITheme.SubText), together);
-            rowDl.AddText(new Vector2(COL_GROUP, textY), ImGui.GetColorU32(UITheme.Accent), groupLabel);
+            rowDl.AddText(new Vector2(bx + COL_SCORE, textY), ImGui.GetColorU32(scoreCol), score.ToString());
+            rowDl.AddText(new Vector2(bx + COL_AGO, textY), ImGui.GetColorU32(UITheme.SubText), ago);
+            rowDl.AddText(new Vector2(bx + COL_TOGETHER, textY), ImGui.GetColorU32(UITheme.SubText), together);
+            rowDl.AddText(new Vector2(bx + COL_GROUP, textY),
+                string.IsNullOrEmpty(groupLabel) ? ImGui.GetColorU32(UITheme.SubText) : ImGui.GetColorU32(UITheme.Accent),
+                string.IsNullOrEmpty(groupLabel) ? "-" : groupLabel);
 
             if (sel)
                 rowDl.AddRect(rowStart - new Vector2(4, 2), rowStart + new Vector2(ImGui.GetContentRegionAvail().X + 4, ROW_H + 2),
                     ImGui.GetColorU32(new Vector4(UITheme.Accent.X, UITheme.Accent.Y, UITheme.Accent.Z, 0.4f)), 0f, ImDrawFlags.RoundCornersAll, 1f);
 
-            ImGui.Dummy(new Vector2(0, ROW_H));
             ImGui.PopID();
 
             // subtle row separator

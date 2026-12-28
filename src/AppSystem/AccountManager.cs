@@ -40,8 +40,64 @@ public sealed class AccountManager
     {
         if (string.IsNullOrWhiteSpace(appDataFolder))
             throw new ArgumentException("An application data folder is required.", nameof(appDataFolder));
-
         _appDataFolder = Path.GetFullPath(appDataFolder);
+        RestoreLastActiveAccount();
+    }
+
+    /// <summary>
+    /// Restores the last-active account from the default config file so that a
+    /// previously-selected non-default account survives app restarts. Without this,
+    /// every launch reset to the default profile (the Linux account-loss bug).
+    /// </summary>
+    private void RestoreLastActiveAccount()
+    {
+        string defaultConfigPath = Path.Combine(_appDataFolder, "user.config");
+        if (!File.Exists(defaultConfigPath)) return;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(defaultConfigPath));
+            if (doc.RootElement.TryGetProperty("ActiveAccountId", out var activeEl)
+                && activeEl.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                string id = activeEl.GetString() ?? DefaultAccountId;
+                if (!string.IsNullOrWhiteSpace(id) && IsSafeAccountId(id))
+                    _currentAccountId = id;
+            }
+        }
+        catch { /* keep default */ }
+    }
+
+    /// <summary>Persists the active account ID into the default config file.</summary>
+    public void PersistActiveAccount()
+    {
+        string defaultConfigPath = Path.Combine(_appDataFolder, "user.config");
+        try
+        {
+            var bag = new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.Ordinal);
+            if (File.Exists(defaultConfigPath))
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(defaultConfigPath));
+                if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    foreach (var prop in doc.RootElement.EnumerateObject())
+                        bag[prop.Name] = prop.Value.Clone();
+            }
+            bag["ActiveAccountId"] = System.Text.Json.JsonSerializer.SerializeToElement(_currentAccountId);
+            using var ms = new MemoryStream();
+            using (var writer = new System.Text.Json.Utf8JsonWriter(ms))
+            {
+                writer.WriteStartObject();
+                foreach (var kv in bag)
+                {
+                    writer.WritePropertyName(kv.Key);
+                    kv.Value.WriteTo(writer);
+                }
+                writer.WriteEndObject();
+            }
+            ms.Position = 0;
+            Directory.CreateDirectory(_appDataFolder);
+            File.WriteAllText(defaultConfigPath, new StreamReader(ms).ReadToEnd());
+        }
+        catch { /* best-effort; account switching still works in-memory */ }
     }
 
     public AccountProfile CurrentProfile => GetProfile(_currentAccountId);
@@ -127,6 +183,7 @@ public sealed class AccountManager
         if (!ListProfiles().Any(profile => string.Equals(profile.Id, safeId, StringComparison.OrdinalIgnoreCase)))
             throw new FileNotFoundException($"Account profile '{safeId}' was not found.");
         _currentAccountId = safeId;
+        PersistActiveAccount();
     }
 
     public AccountProfile FindByUsername(string username)

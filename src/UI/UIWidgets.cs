@@ -40,12 +40,14 @@ public static class UIWidgets
         ImGui.Dummy(new Vector2(0, 12));
     }
 
-    /// <summary>Rounded card background; pair with <see cref="CardEnd"/>. Padding is included in the returned size.</summary>
+    /// <summary>Content-sized rounded card background; pair with <see cref="CardEnd"/>.
+    /// The child auto-resizes to its content — the height parameter is only a minimum,
+    /// so passing the full available height would force the card to grow huge.</summary>
     public static float CardBegin(string label, float pad = 14f, float minH = 0f)
     {
         ImGui.PushStyleColor(ImGuiCol.ChildBg, UITheme.Card);
         ImGui.PushStyleColor(ImGuiCol.Border, UITheme.CardBorder);
-        ImGui.BeginChild(label, new Vector2(ImGui.GetContentRegionAvail().X, Math.Max(minH, ImGui.GetContentRegionAvail().Y)),
+        ImGui.BeginChild(label, new Vector2(ImGui.GetContentRegionAvail().X, minH),
             ImGuiChildFlags.Borders | ImGuiChildFlags.AutoResizeY);
         ImGui.Dummy(new Vector2(0, pad * 0.5f));
         return pad;
