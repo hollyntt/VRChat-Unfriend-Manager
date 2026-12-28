@@ -48,7 +48,7 @@ public static class ConsoleTab
             foreach (var line in lines)
                 ColoredLine(line);
             if (nearBottom)
-                ImGui.SetScrollHereY(1.5f);
+                ImGui.SetScrollHereY(1f);
         }
 
         ImGui.EndChild();
